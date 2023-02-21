@@ -22,4 +22,4 @@ Run by:
 </ol>
 
 ## Project status
-Iteration II our of total IV iterations since last commit.
+Between Iteration II and III our of total IV iterations since last commit.
