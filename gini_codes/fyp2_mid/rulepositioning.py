@@ -59,7 +59,7 @@ story_2 = """
 "buildings":["secret cave"]}
 """
 
-dct = json.loads(story_0)
+dct = json.loads(story_2)
 text = dct['story']
 
 sentence_no = []
@@ -82,9 +82,9 @@ for s in range(len(sentences)):
             for i in range(0, len(query)):
                 if query[i].start() in already_checked:
                     continue
-                # print(
-                #     f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
-                # print(relational_words(sentence, phrase, i))
+                print(
+                    f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
+                print(relational_words(sentence, phrase, i))
                 sentence_no.append(s)
                 position_phrase.append(phrase)
                 category.append(key)
