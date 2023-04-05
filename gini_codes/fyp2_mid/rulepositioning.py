@@ -1,7 +1,7 @@
 import json
 import re
 import pandas as pd
-
+import nltk
 
 def relational_words(sentence, phrase, occ=0):
     """
@@ -70,6 +70,7 @@ phrase_sentence = []
 l_chunk = []
 r_chunk = []
 
+# get positionings
 sentences = text.split('. ')
 for s in range(len(sentences)):
     sentence = sentences[s]
@@ -97,3 +98,73 @@ for s in range(len(sentences)):
 
 
 df = pd.DataFrame({'s_no':sentence_no,'position_phrase':position_phrase,'category':category,'indices':indices,'sentence':phrase_sentence,'l_chunk':l_chunk, 'r_chunk': r_chunk})
+
+
+# tag story
+def tag_story(story: str):
+    """
+        Tag sentences of a story in input and return as a list of tagged sentences of that story.
+
+        Args:
+            story: A story as string
+
+        Returns:
+            list(): A list of tagged sentences of input story
+    """
+    tags = []
+    sentences = nltk.sent_tokenize(story)
+    for sentence in sentences:
+        tags.append((len(tags), nltk.pos_tag(
+            nltk.word_tokenize(sentence.lower()))))
+    return tags
+
+
+# get individual objects/nouns from the story
+def get_objects(story: str):
+    """
+        Get names of objects in an input story.
+
+        Args:
+            story: A story as string
+
+        Returns:
+            list(): A list of objects in the story
+    """
+    tagged = tag_story(story)
+    obj_POS = ['NN', 'NNP']
+    objects = []
+
+    for sentence in tagged:
+        for tag in sentence[1]:
+            if tag[1] in obj_POS:
+                objects.append(tag[0])
+
+    objects_list = list(set(objects))
+    return objects_list
+
+objects_in_story = get_objects(text)
+
+
+def position_dataframe_walk(df, objects):
+    """
+        Walks through the input DataFrame starting from the first
+        appearing object, ending at the last, to return a representation
+        of the object placement in 2D space. The returned positions are in normalized
+        form, and are then subject to be aligned with the world size later on.
+
+        Args:
+            df (pandas.DataFrame): A pandas DataFrame consisting of
+            the information of positioning of objects based on 
+            accompanying poisitional phrases in sentences.
+
+        Returns:
+            positions
+              (list<tuple>): A list of tuples, of the format (object,
+            position_x, position_y)
+    """
+
+    #get items list
+    return [('','','')]
+
+
+# position_dataframe_walk(df, objects_in_story)
