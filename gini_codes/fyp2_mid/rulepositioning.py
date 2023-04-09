@@ -3,6 +3,7 @@ import re
 import pandas as pd
 import nltk
 
+
 def relational_words(sentence, phrase, occ=0):
     """
         Returns preceeding and succeeding word for a
@@ -97,7 +98,8 @@ for s in range(len(sentences)):
                 already_checked.append(query[i].start())
 
 
-df = pd.DataFrame({'s_no':sentence_no,'position_phrase':position_phrase,'category':category,'indices':indices,'sentence':phrase_sentence,'l_chunk':l_chunk, 'r_chunk': r_chunk})
+df = pd.DataFrame({'s_no': sentence_no, 'position_phrase': position_phrase, 'category': category,
+                  'indices': indices, 'sentence': phrase_sentence, 'l_chunk': l_chunk, 'r_chunk': r_chunk})
 
 
 # tag story
@@ -142,6 +144,7 @@ def get_objects(story: str):
     objects_list = list(set(objects))
     return objects_list
 
+
 objects_in_story = get_objects(text)
 
 
@@ -163,8 +166,8 @@ def position_dataframe_walk(df, objects):
             position_x, position_y)
     """
 
-    #get items list
-    return [('','','')]
+    # get items list
+    return [('', '', '')]
 
 
 # position_dataframe_walk(df, objects_in_story)
