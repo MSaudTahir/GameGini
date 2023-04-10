@@ -2,6 +2,9 @@ import json
 import re
 import pandas as pd
 import nltk
+import random
+
+DEBUG = False
 
 
 def relational_words(sentence, phrase, occ=0):
@@ -39,6 +42,21 @@ pos_dict = {'Inside': ['in the', 'in'],
             'Boundary': ['at the edge of', 'on the edge of', 'near the edge of']
             }
 
+# x y z position changes from the origin of relative object
+# x is left to right, y is forward to backward, z in height
+# range is 0 to 1, consider grid o 0.1 to 0.9
+
+pos_dict_range = {'Inside': [0, 0, 0],
+                  'Above': [0, 0, 0.1],
+                  'Beneath': [0, 0, -0.1],
+                  'In front of': [0, 0.1, 0],
+                  'Behind': [0, -0.1, 0],
+                  'To the left': [-0.1, 0, 0],
+                  'To the right': [0.1, 0, 0],
+                  'Near': [0.2, 0.2, 0],
+                  'Boundary': [0.3, 0.3, 0]
+                  }
+
 story_0 = """
 {"story": "The player starts in their hometown, walking down the street. They notice a strange object in the sky that nobody else seems to be paying attention to. Suddenly, the object falls to the ground, crashing nearby. The player runs over to investigate, when they are confronted by a hostile creature, who demands they hand over the object. The player manages to fend off the creature and take the object. With their newfound power, the player realizes they have the power to save their hometown. They then set off to help their community.", 
 "characters":["Player", "Hostile Creature"],
@@ -60,8 +78,10 @@ story_2 = """
 "buildings":["secret cave"]}
 """
 
-dct = json.loads(story_2)
+dct = json.loads(story_1)
 text = dct['story']
+# terrain = dct['terrain']
+buildings = dct['buildings']
 
 sentence_no = []
 position_phrase = []
@@ -84,9 +104,11 @@ for s in range(len(sentences)):
             for i in range(0, len(query)):
                 if query[i].start() in already_checked:
                     continue
-                print(
-                    f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
-                print(relational_words(sentence, phrase, i))
+
+                if DEBUG:
+                    print(
+                        f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
+                    print(relational_words(sentence, phrase, i))
                 sentence_no.append(s)
                 position_phrase.append(phrase)
                 category.append(key)
@@ -148,26 +170,149 @@ def get_objects(story: str):
 objects_in_story = get_objects(text)
 
 
-def position_dataframe_walk(df, objects):
+def object_is_present(sentence, objects):
+    for word in nltk.word_tokenize(sentence):
+        if word in objects:
+            return word
+    return False
+
+
+def filter_df(df, objects):
+    l_object = []
+    r_object = []
+    category = []
+    for index, row in df.iterrows():
+        l_obj = object_is_present(row['l_chunk'], objects)
+        r_obj = object_is_present(row['r_chunk'], objects)
+        if l_obj and r_obj:
+            l_object.append(l_obj)
+            r_object.append(r_obj)
+            category.append(row['category'])
+
+    return pd.DataFrame({'category': category, 'l_object': l_object, 'r_object': r_object})
+
+
+def get_position(positions, object):
+    for position in positions:
+        if position[0] == object:
+            return position
+
+
+def position_dataframe_walk_heuristic(df, objects):
     """
         Walks through the input DataFrame starting from the first
         appearing object, ending at the last, to return a representation
-        of the object placement in 2D space. The returned positions are in normalized
+        of the object placement in 3D space. The returned positions are in normalized
         form, and are then subject to be aligned with the world size later on.
 
         Args:
             df (pandas.DataFrame): A pandas DataFrame consisting of
             the information of positioning of objects based on 
             accompanying poisitional phrases in sentences.
+            objects (list): List of objects in story.
+
+        Returns:
+            positions
+              (list<tuple>): A list of tuples, of the format (object,
+            position_x, position_y, position_z)
+    """
+
+    f_df = filter_df(df, objects)
+    f_objects = list(
+        set(f_df['l_object'].tolist() + f_df['r_object'].tolist()))
+
+    positions = []
+
+    not_placed = list(f_objects)
+    placed = [(not_placed[0], 0.5, 0.5, 0.5)]
+    not_placed = not_placed[1:]
+    # OR
+    # not_placed = list(objects)
+
+    passed_counter = 0
+    while len(not_placed) > 0:
+        if passed_counter >= 2:
+            positions.append((not_placed[0], random.choice([x/10 for x in range(1,10)]), random.choice([x/10 for x in range(1,10)]), 0.0))
+        if passed_counter >= 5:
+            break
+        current_object = not_placed[0]
+        for index, row in f_df.iterrows():
+            if row['l_object'] in placed:
+                if row['r_object'] == current_object:
+                    # l_object is to the <category> of the current_object (r_object)
+                    # get l_object's position in the position matrix
+                    # place position to the <category> of the current object
+                    pos = get_position(positions, row['l_object'])
+                    positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
+                                     pos_dict_range[row['category']][1], pos[3] - pos_dict_range[row['category']][2]))
+                    placed.append(current_object)
+                    passed_counter = 0
+                else:
+                    passed_counter += 1
+            elif row['r_object'] in placed:
+                if row['l_object'] == current_object:
+                    # current object (l_object) is to the <category> of the r_object
+                    # get r_object's position in the position matrix
+                    # place current object to the <category> of the position
+                    pos = get_position(positions, row['r_object'])
+                    positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
+                                     pos_dict_range[row['category']][1], pos[3] + pos_dict_range[row['category']][2]))
+                    placed.append(current_object)
+                    passed_counter = 0
+                else:
+                    passed_counter += 1
+            else:
+                passed_counter += 1
+
+    if len(not_placed) > 0:
+        print("The following objects could not be placed:", not_placed)
+
+    return positions
+
+
+def position_dataframe_walk_chronological(story, objects=None):
+    """
+        Walks through the input story starting from the first sentence,
+        ending at the last, to return a representation of the object
+        placement in 2D space. The returned positions are in normalized
+        form, and are then subject to be aligned with the world size later on.
+
+        Args:
+            story (string): A story from which objects are going to be placed.
+            objects (list): List of objects in story. (optional, not used)
 
         Returns:
             positions
               (list<tuple>): A list of tuples, of the format (object,
             position_x, position_y)
     """
+    positions = []
+    sentences = nltk.sent_tokenize(story)
 
-    # get items list
-    return [('', '', '')]
+    step = 1 / (len(sentences) + 2)
+
+    x_pos = {
+        1: [0.5],
+        2: [0.33, 0.66],
+        3: [0.25, 0.5, 0.75],
+        4: [0.2, 0.4, 0.6, 0.8]
+    }
+    y = step
+
+    placed = []
+
+    for sentence in sentences:
+        objects = get_objects(sentence)
+        num_objects = len(objects)
+        for i, object in enumerate(objects):
+            if object not in placed:
+                if object not in buildings:
+                    positions.append((object, x_pos[num_objects][i], y))
+                    placed.append(object)
+        y += step
+
+    return positions
 
 
-# position_dataframe_walk(df, objects_in_story)
+print(position_dataframe_walk_heuristic(df, objects_in_story))
+# print(position_dataframe_walk_chronological(text, objects_in_story))
