@@ -13,6 +13,22 @@ OBJECT-PLACEMENT(objects: list of strings, location-descriptions: dataframe):
             transfer to placed
 
 
+better in depth algo to above:
+
+OBJECT-PLACEMENT(objects: list of strings, location-descriptions: dataframe):
+    placed <- []
+    not-placed <- objects list
+
+    while not-placed is not empty:
+        Take one object from not placed
+        look if it can be placed in vicinity of any placed object via location-descriptions
+        if can be placed:
+            place object based on the location-indicator from dataframe row
+            transfer to placed
+        if not:
+            place at random
+            transfer to placed
+
 
 another algo, goes sentence wise
 

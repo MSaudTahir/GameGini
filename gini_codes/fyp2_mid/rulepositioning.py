@@ -4,7 +4,7 @@ import pandas as pd
 import nltk
 import random
 
-DEBUG = False
+DEBUG = True
 
 
 def relational_words(sentence, phrase, occ=0):
@@ -31,12 +31,12 @@ def relational_words(sentence, phrase, occ=0):
         return ('', '')
 
 
-pos_dict = {'Inside': ['in the', 'in'],
-            'Above': ['on the top of', 'on top of the', 'on top of', 'on the', 'on'],
-            'Beneath': ['beneath', 'below', 'on the bottom'],
+pos_dict = {'Inside': ['inside the', 'inside', 'in the', 'in'],
+            'Above': ['on the top of', 'on top of the', 'on top of', 'on the', 'on', 'above the', 'above'],
+            'Beneath': ['beneath the', 'beneath', 'below', 'on the bottom'],
             'In front of': ['in front of', 'in the front of', 'ahead of'],
             'Behind': ['behind', 'on the back'],
-            'To the left': ['to the left of', 'to the left'],
+            'To the left': ['to the left of', 'to the left', 'next to', 'beside'],
             'To the right': ['to the right of', 'to the right'],
             'Near': ['near'],
             'Boundary': ['at the edge of', 'on the edge of', 'near the edge of']
@@ -47,14 +47,14 @@ pos_dict = {'Inside': ['in the', 'in'],
 # range is 0 to 1, consider grid o 0.1 to 0.9
 
 pos_dict_range = {'Inside': [0, 0, 0],
-                  'Above': [0, 0, 0.1],
-                  'Beneath': [0, 0, -0.1],
-                  'In front of': [0, 0.1, 0],
-                  'Behind': [0, -0.1, 0],
-                  'To the left': [-0.1, 0, 0],
-                  'To the right': [0.1, 0, 0],
-                  'Near': [0.2, 0.2, 0],
-                  'Boundary': [0.3, 0.3, 0]
+                  'Above': [0, 0, 1],
+                  'Beneath': [0, 0, -1],
+                  'In front of': [0, 1, 0],
+                  'Behind': [0, -1, 0],
+                  'To the left': [-1, 0, 0],
+                  'To the right': [1, 0, 0],
+                  'Near': [2, 2, 0],
+                  'Boundary': [3, 3, 0]
                   }
 
 story_0 = """
@@ -78,7 +78,13 @@ story_2 = """
 "buildings":["secret cave"]}
 """
 
-dct = json.loads(story_1)
+story_3 = """
+{"story": "The was a person inside a home. The home was next to a shop. The shop was above a cliff. The cliff was near a car.",
+"buildings": ["home"]}
+"""
+
+
+dct = json.loads(story_3)
 text = dct['story']
 # terrain = dct['terrain']
 buildings = dct['buildings']
@@ -218,21 +224,29 @@ def position_dataframe_walk_heuristic(df, objects):
     """
 
     f_df = filter_df(df, objects)
+
+    if DEBUG:
+        print(f_df)
+    
     f_objects = list(
         set(f_df['l_object'].tolist() + f_df['r_object'].tolist()))
 
-    positions = []
-
     not_placed = list(f_objects)
-    placed = [(not_placed[0], 0.5, 0.5, 0.5)]
+    positions = [(not_placed[0], 5, 5, 0)]
+    placed = [not_placed[0]]
     not_placed = not_placed[1:]
+    if DEBUG:
+        print(
+            f'Objects: {f_objects}\n Placed: {placed}\n Not placed: {not_placed}')
     # OR
     # not_placed = list(objects)
 
     passed_counter = 0
     while len(not_placed) > 0:
         if passed_counter >= 2:
-            positions.append((not_placed[0], random.choice([x/10 for x in range(1,10)]), random.choice([x/10 for x in range(1,10)]), 0.0))
+            positions.append((not_placed[0], random.choice(
+                [x for x in range(1, 10)]), random.choice([x for x in range(1, 10)]), 0))
+            del not_placed[0]
         if passed_counter >= 5:
             break
         current_object = not_placed[0]
@@ -247,6 +261,7 @@ def position_dataframe_walk_heuristic(df, objects):
                                      pos_dict_range[row['category']][1], pos[3] - pos_dict_range[row['category']][2]))
                     placed.append(current_object)
                     passed_counter = 0
+                    del not_placed[0]
                 else:
                     passed_counter += 1
             elif row['r_object'] in placed:
@@ -259,6 +274,7 @@ def position_dataframe_walk_heuristic(df, objects):
                                      pos_dict_range[row['category']][1], pos[3] + pos_dict_range[row['category']][2]))
                     placed.append(current_object)
                     passed_counter = 0
+                    del not_placed[0]
                 else:
                     passed_counter += 1
             else:
@@ -307,13 +323,62 @@ def position_dataframe_walk_chronological(story, objects=None):
         num_objects = len(objects)
         for i, object in enumerate(objects):
             if object not in placed:
-                if object not in buildings:
-                    positions.append((object, x_pos[num_objects][i], y))
-                    placed.append(object)
+                positions.append((object, x_pos[num_objects][i], y))
+                placed.append(object)
         y += step
 
     return positions
 
 
-print(position_dataframe_walk_heuristic(df, objects_in_story))
+posses = position_dataframe_walk_heuristic(df, objects_in_story)
+
+
+if DEBUG:
+    print(posses)
+
+    print('Level -1')
+    rows = [[' ']*10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == -1:
+            rows[pos[2]][pos[1]] = pos[0][0]
+
+    print('-'*23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-'*23)
+
+    print('\nLevel 0')
+    rows = [[' ']*10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == 0:
+            rows[pos[2]][pos[1]] = pos[0][0]
+
+    print('-'*23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-'*23)
+
+    print('\nLevel 1')
+    rows = [[' ']*10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == 1:
+            rows[pos[2]][pos[1]] = pos[0][0]
+
+    print('-'*23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-'*23)
+
 # print(position_dataframe_walk_chronological(text, objects_in_story))
+
+
+# now time to place objects in determined positions
