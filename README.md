@@ -15,11 +15,11 @@ The repository contains code files and project files for:<br>
 ## Steps for running
 Run by:
 <ol>
-    <li>Loading the project file in Unreal Engine 5.0.3 or above.</li>
+    <li>Loading the project file in Unreal Engine 5.2.0 or above.</li>
     <li>Fix paths for Python script files in blueprints for the Unreal Project.</li>
     <li>Make sure required libraries e.g., NLTK, spaCy and openai are installed in the Python distribution in the Unreal Engine.</li>
     <li>Running the simulation for the project.</li>
 </ol>
 
 ## Project status
-Between Iteration II and III our of total IV iterations since last commit.
+At iteraion III out of total IV iterations since last commit.

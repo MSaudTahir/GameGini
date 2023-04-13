@@ -6,7 +6,6 @@ import random
 
 DEBUG = True
 
-
 def relational_words(sentence, phrase, occ=0):
     """
         Returns preceeding and succeeding word for a
