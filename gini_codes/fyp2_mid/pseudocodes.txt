@@ -30,6 +30,14 @@ OBJECT-PLACEMENT(objects: list of strings, location-descriptions: dataframe):
             transfer to placed
 
 
+Cases for the above algo:
+
+Case I:
+Current object in placed:
+Does any row contaiing current object contain another item that can be placed beforehand?
+    If yes:
+
+
 another algo, goes sentence wise
 
 OBJECT-PLACEMENT(sentences: list of strings)

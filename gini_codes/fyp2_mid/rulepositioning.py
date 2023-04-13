@@ -53,8 +53,8 @@ pos_dict_range = {'Inside': [0, 0, 0],
                   'Behind': [0, -1, 0],
                   'To the left': [-1, 0, 0],
                   'To the right': [1, 0, 0],
-                  'Near': [2, 2, 0],
-                  'Boundary': [3, 3, 0]
+                  'Near': [1, 1, 0],
+                  'Boundary': [2, 2, 0]
                   }
 
 story_0 = """
@@ -79,57 +79,57 @@ story_2 = """
 """
 
 story_3 = """
-{"story": "The was a person inside a home. The home was next to a shop. The shop was above a cliff. The cliff was near a car.",
-"buildings": ["home"]}
+{"story": "The was a person inside a hut. The hut was in a desert. The home was next to a shop. The shop was above a cliff. The cliff was near a car.",
+"buildings": ["home"],
+"terrain": ["desert"]}
 """
-
 
 dct = json.loads(story_3)
 text = dct['story']
 # terrain = dct['terrain']
 buildings = dct['buildings']
 
-sentence_no = []
-position_phrase = []
-category = []
-indices = []
-phrase_sentence = []
-l_chunk = []
-r_chunk = []
 
-# get positionings
-sentences = text.split('. ')
-for s in range(len(sentences)):
-    sentence = sentences[s]
-    for key in pos_dict:
-        already_checked = []
-        for phrase in pos_dict[key]:
+# get positionings and add to the dataframe
+def text_to_df(text):
+    sentence_no = []
+    position_phrase = []
+    category = []
+    indices = []
+    phrase_sentence = []
+    l_chunk = []
+    r_chunk = []
+    sentences = text.split('. ')
+    for s in range(len(sentences)):
+        sentence = sentences[s]
+        for key in pos_dict:
+            already_checked = []
+            for phrase in pos_dict[key]:
 
-            query = [m for m in re.finditer(
-                r'\b' + phrase + r'\b', sentence.lower())]
-            for i in range(0, len(query)):
-                if query[i].start() in already_checked:
-                    continue
+                query = [m for m in re.finditer(
+                    r'\b' + phrase + r'\b', sentence.lower())]
+                for i in range(0, len(query)):
+                    if query[i].start() in already_checked:
+                        continue
 
-                if DEBUG:
-                    print(
-                        f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
-                    print(relational_words(sentence, phrase, i))
-                sentence_no.append(s)
-                position_phrase.append(phrase)
-                category.append(key)
-                indices.append((query[i].start(), query[i].end()))
-                phrase_sentence.append(sentence)
-                chunks = relational_words(sentence, phrase, i)
-                l_chunk.append(chunks[0])
-                r_chunk.append(chunks[1])
-                already_checked.append(query[i].start())
+                    if DEBUG:
+                        print(
+                            f'\nPhrase <{phrase}> denoting the "{key}" positional relationship at position {(query[i].start(), query[i].end())} in sentence "{sentence}"')
+                        print(relational_words(sentence, phrase, i))
+                    sentence_no.append(s)
+                    position_phrase.append(phrase)
+                    category.append(key)
+                    indices.append((query[i].start(), query[i].end()))
+                    phrase_sentence.append(sentence)
+                    chunks = relational_words(sentence, phrase, i)
+                    l_chunk.append(chunks[0])
+                    r_chunk.append(chunks[1])
+                    already_checked.append(query[i].start())
 
+    return pd.DataFrame({'s_no': sentence_no, 'position_phrase': position_phrase, 'category': category,
+                    'indices': indices, 'sentence': phrase_sentence, 'l_chunk': l_chunk, 'r_chunk': r_chunk})
 
-df = pd.DataFrame({'s_no': sentence_no, 'position_phrase': position_phrase, 'category': category,
-                  'indices': indices, 'sentence': phrase_sentence, 'l_chunk': l_chunk, 'r_chunk': r_chunk})
-
-
+df = text_to_df(text)
 # tag story
 def tag_story(story: str):
     """
@@ -187,7 +187,7 @@ def filter_df(df, objects):
     l_object = []
     r_object = []
     category = []
-    for index, row in df.iterrows():
+    for _, row in df.iterrows():
         l_obj = object_is_present(row['l_chunk'], objects)
         r_obj = object_is_present(row['r_chunk'], objects)
         if l_obj and r_obj:
@@ -202,6 +202,29 @@ def get_position(positions, object):
     for position in positions:
         if position[0] == object:
             return position
+
+
+def only_present_once(current_object, df, obj_index):
+    """
+        Returns true if and only if the current object has a L or R value that is only
+        present with the current object only.
+
+        Args:
+            current_object (str): object in consideration
+            df (DataFrame): DataFrame containing the object to object positional relations
+            obj_index (int): index to be checked against
+
+        Returns:
+            bool: If object is present only once in the df
+    """
+    for index, row in df.iterrows():
+        if obj_index != index:
+            if current_object == row['l_object'] or current_object == row['r_object']:
+                return None
+    if current_object == df['l_object'][obj_index]:
+        return df['r_object'][obj_index]
+    elif current_object == df['r_object'][obj_index]:
+        return df['l_object'][obj_index]
 
 
 def position_dataframe_walk_heuristic(df, objects):
@@ -227,7 +250,7 @@ def position_dataframe_walk_heuristic(df, objects):
 
     if DEBUG:
         print(f_df)
-    
+
     f_objects = list(
         set(f_df['l_object'].tolist() + f_df['r_object'].tolist()))
 
@@ -241,44 +264,131 @@ def position_dataframe_walk_heuristic(df, objects):
     # OR
     # not_placed = list(objects)
 
-    passed_counter = 0
+    debug_iter = 0
+    resolved_indices = []
     while len(not_placed) > 0:
-        if passed_counter >= 2:
-            positions.append((not_placed[0], random.choice(
-                [x for x in range(1, 10)]), random.choice([x for x in range(1, 10)]), 0))
-            del not_placed[0]
-        if passed_counter >= 5:
-            break
+        debug_iter += 1
         current_object = not_placed[0]
+        if DEBUG:
+            print(f"{current_object} is to be placed now")
+        skip_turn = False
         for index, row in f_df.iterrows():
-            if row['l_object'] in placed:
-                if row['r_object'] == current_object:
-                    # l_object is to the <category> of the current_object (r_object)
-                    # get l_object's position in the position matrix
-                    # place position to the <category> of the current object
-                    pos = get_position(positions, row['l_object'])
-                    positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
-                                     pos_dict_range[row['category']][1], pos[3] - pos_dict_range[row['category']][2]))
-                    placed.append(current_object)
-                    passed_counter = 0
-                    del not_placed[0]
-                else:
-                    passed_counter += 1
-            elif row['r_object'] in placed:
-                if row['l_object'] == current_object:
-                    # current object (l_object) is to the <category> of the r_object
-                    # get r_object's position in the position matrix
-                    # place current object to the <category> of the position
-                    pos = get_position(positions, row['r_object'])
-                    positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
-                                     pos_dict_range[row['category']][1], pos[3] + pos_dict_range[row['category']][2]))
-                    placed.append(current_object)
-                    passed_counter = 0
-                    del not_placed[0]
-                else:
-                    passed_counter += 1
-            else:
-                passed_counter += 1
+            if index not in resolved_indices:
+                if DEBUG:
+                    print(
+                        f"Objects in consideration: {row['l_object']}, {row['r_object']} where {current_object} is the current object")
+                # ##################################
+                # # approach 1
+                # if row['l_object'] in placed and row['r_object'] == current_object:
+                #     # l_object is to the <category> of the current_object (r_object),  get l_object's position in the position matrix, place position to the <category> of the current object
+                #     pos = get_position(positions, row['l_object'])
+                #     positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
+                #                       pos_dict_range[row['category']][1], pos[3] - pos_dict_range[row['category']][2]))
+                #     placed.append(current_object)
+                #     del not_placed[0]
+                #     resolved_indices.append(index)
+                #     print(f"{current_object} placed with {row['l_object']}")
+                #     skip_turn = True
+                # elif row['r_object'] in placed and row['l_object'] == current_object:
+                #     # current object (l_object) is to the <category> of the r_object, get r_object's position in the position matrix, place current object to the <category> of the position
+                #     pos = get_position(positions, row['r_object'])
+                #     positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
+                #                       pos_dict_range[row['category']][1], pos[3] + pos_dict_range[row['category']][2]))
+                #     placed.append(current_object)
+                #     del not_placed[0]
+                #     resolved_indices.append(index)
+                #     print(f"{current_object} placed with {row['l_object']}")
+                #     skip_turn = True
+                # ##################################
+
+                ###################################
+                # approach 2
+                if current_object == row['l_object']:
+                    if row['r_object'] in placed:
+                        # place the object in consideration on required position, move it to placed list
+                        pos = get_position(positions, row['r_object'])
+                        positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
+                                          pos_dict_range[row['category']][1],
+                                          pos[3] + pos_dict_range[row['category']][2]))
+                        placed.append(current_object)
+                        resolved_indices.append(index)
+                        del not_placed[0]
+                        if DEBUG:
+                            print(
+                                f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
+                    else:
+                        # checking to see if its necessary to place the object as it does not appear anywhere
+                        presence = only_present_once(
+                            current_object, f_df, index)
+                        if presence:
+                            if only_present_once(presence, f_df, index):
+                                positions.append((current_object, random.choice(
+                                    [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
+                                placed.append(current_object)
+                                del not_placed[0]
+                            else:
+                                positions.append((presence, random.choice(
+                                    [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
+                                placed.append(presence)
+                                del not_placed[not_placed.index(presence)]
+                        else:
+                            positions.append((current_object, random.choice(
+                                [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
+                            placed.append(current_object)
+                            del not_placed[0]
+
+                    skip_turn = True
+
+                elif current_object == row['r_object']:
+                    if row['l_object'] in placed:
+                        # place the object in consideration on required position, move to placed
+                        pos = get_position(positions, row['l_object'])
+                        positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
+                                          pos_dict_range[row['category']][1],
+                                          pos[3] - pos_dict_range[row['category']][2]))
+                        placed.append(current_object)
+                        resolved_indices.append(index)
+                        del not_placed[0]
+                        if DEBUG:
+                            print(
+                                f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
+                    else:
+                        # checking to see if its necessary to place the object as it does not appear anywhere
+                        presence = only_present_once(
+                            current_object, f_df, index)
+                        if presence:
+                            if only_present_once(presence, f_df, index):
+                                positions.append((current_object, random.choice(
+                                    [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
+                                placed.append(current_object)
+                                del not_placed[0]
+                            else:
+                                positions.append((presence, random.choice(
+                                    [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
+                                placed.append(presence)
+                                del not_placed[not_placed.index(presence)]
+                        else:
+                            positions.append((current_object, random.choice(
+                                [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
+                            placed.append(current_object)
+                            del not_placed[0]
+                    skip_turn = True
+                ###################################
+
+            if skip_turn:
+                break
+
+        if skip_turn:
+            continue
+
+        if DEBUG:
+            print(f"{current_object} randomly placed")
+        positions.append((current_object, random.choice(
+            [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
+        del not_placed[0]
+
+        if debug_iter > 32:
+            exit(0)
 
     if len(not_placed) > 0:
         print("The following objects could not be placed:", not_placed)
@@ -332,51 +442,50 @@ def position_dataframe_walk_chronological(story, objects=None):
 
 posses = position_dataframe_walk_heuristic(df, objects_in_story)
 
-
 if DEBUG:
     print(posses)
 
     print('Level -1')
-    rows = [[' ']*10 for x in range(10)]
+    rows = [[' '] * 10 for x in range(10)]
     for pos in posses:
         if pos[3] == -1:
             rows[pos[2]][pos[1]] = pos[0][0]
 
-    print('-'*23)
+    print('-' * 23)
     for row in rows:
         print('|', end=" ")
         for item in row:
             print(item, end=" ")
         print('|')
-    print('-'*23)
+    print('-' * 23)
 
     print('\nLevel 0')
-    rows = [[' ']*10 for x in range(10)]
+    rows = [[' '] * 10 for x in range(10)]
     for pos in posses:
         if pos[3] == 0:
             rows[pos[2]][pos[1]] = pos[0][0]
 
-    print('-'*23)
+    print('-' * 23)
     for row in rows:
         print('|', end=" ")
         for item in row:
             print(item, end=" ")
         print('|')
-    print('-'*23)
+    print('-' * 23)
 
     print('\nLevel 1')
-    rows = [[' ']*10 for x in range(10)]
+    rows = [[' '] * 10 for x in range(10)]
     for pos in posses:
         if pos[3] == 1:
             rows[pos[2]][pos[1]] = pos[0][0]
 
-    print('-'*23)
+    print('-' * 23)
     for row in rows:
         print('|', end=" ")
         for item in row:
             print(item, end=" ")
         print('|')
-    print('-'*23)
+    print('-' * 23)
 
 # print(position_dataframe_walk_chronological(text, objects_in_story))
 
