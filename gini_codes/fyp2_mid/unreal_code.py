@@ -896,7 +896,7 @@ def main():
     elif os.path.isfile(r'C:\Users\Moaz Tahir\Documents\GitHub\GameGini\gini_codes\fyp2_mid\input.txt'):
         user_input = open(
             r'C:\Users\Moaz Tahir\Documents\GitHub\GameGini\gini_codes\fyp2_mid\input.txt', 'r').read()
-
+        print(user_input)
     if user_input == '':
         print("no input, using predefined story")
         story = """
@@ -913,6 +913,31 @@ def main():
     for i in unreal.EditorLevelLibrary.get_all_level_actors():
         if i.get_fname() == 'Floor' or str(i.get_fname())[:6] == 'Static' or str(i.get_name())[:2] == 'BP' or str(i.get_name())[:2] == 'S_' or str(i.get_name())[:2] == 'SK':
             unreal.EditorLevelLibrary.destroy_actor(i)
+
+    if user_input.find('night') != -1:
+        for actor in unreal.EditorLevelLibrary.get_all_level_actors():
+            if str(actor.get_fname())[:4] == 'Dire':
+                actor.set_actor_rotation(unreal.Rotator(0, 2, 0), False)
+                break
+        for actor in unreal.EditorLevelLibrary.get_all_level_actors():
+            if str(actor.get_fname())[:4] == 'SkyL':
+                color = unreal.LinearColor()
+                color.set_from_hsv(204, 1, 0.155926, a=1.0)
+                actor.get_editor_property('light_component').set_editor_property('light_color', color.to_color())
+                break
+    else:
+        for actor in unreal.EditorLevelLibrary.get_all_level_actors():
+            if str(actor.get_fname())[:4] == 'Dire':
+                actor.set_actor_rotation(unreal.Rotator(0, -46, 0), False)
+                break
+        for actor in unreal.EditorLevelLibrary.get_all_level_actors():
+            if str(actor.get_fname())[:4] == 'SkyL':
+                color = unreal.LinearColor()
+                color.set_from_hsv(41.767975, 0.737749, 1.0, a=1.0)
+                actor.get_editor_property('light_component').set_editor_property('light_color', color.to_color())
+                break
+
+
 
     # get objects in text story
     objects = get_objects(user_input)
@@ -968,9 +993,12 @@ def main():
             asset = grid[x][y]
             if asset:
                 # print(f"Spawning {asset[0]}")
-                spawn_actor(unreal.Vector(
-                    asset[1]*5000 - 22000, asset[2]*5000 - 22000, asset[3]*1), meshes_SM[asset[0]], False)
-
+                try:
+                    spawn_actor(unreal.Vector(
+                        asset[1]*5000 - 22000, asset[2]*5000 - 22000, asset[3]*1), meshes_SM[asset[0]], False)
+                except:
+                    print(f"Actor {asset[0]} unable to be spawned.")
+            
     # spawn other assets
     for loc in locations:
         try:
