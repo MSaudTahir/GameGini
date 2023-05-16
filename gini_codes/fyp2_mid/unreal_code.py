@@ -297,11 +297,18 @@ def position_dataframe_walk_heuristic(df, objects):
     for object in f_objects:
         if object in terrains:
             f_objects.remove(object)
+            
+    print(list(f_objects))
 
     not_placed = list(f_objects)
-    positions = [(not_placed[0], 5, 5, 0)]
-    placed = [not_placed[0]]
-    not_placed = not_placed[1:]
+    if len(not_placed) > 0:
+        positions = [(not_placed[0], 5, 5, 0)]
+        placed = [not_placed[0]]
+        not_placed = not_placed[1:]
+    else:
+        positions = []
+        placed = []
+        
 
     # place objects from the objects list into poistions that are not in the f_objects list randomly
     for object in objects:
@@ -320,9 +327,9 @@ def position_dataframe_walk_heuristic(df, objects):
             f'Objects: {f_objects}\n Placed: {placed}\n Not placed: {not_placed}')
         
     # old logic start
-
+    # 
     # not_placed = list(objects)
-
+    # 
     # debug_iter = 0
     # resolved_indices = []
     # while len(not_placed) > 0:
@@ -395,9 +402,9 @@ def position_dataframe_walk_heuristic(df, objects):
     #                             [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
     #                         placed.append(current_object)
     #                         del not_placed[0]
-
+    # 
     #                 skip_turn = True
-
+    # 
     #             elif current_object == row['r_object']:
     #                 if row['l_object'] in placed:
     #                     # place the object in consideration on required position, move to placed
@@ -1035,7 +1042,7 @@ def spawn_actor(location, mesh_location, is_mesh=True, size_mod=True):
 
 def main():
     unreal.PlayerStart()
-
+    # 
     # openai.api_key = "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"
     # # print("Enter starting prompt for story, or leave empty for autogeneration.")
     # # user_input = input(">>")
@@ -1044,7 +1051,7 @@ def main():
     #     prompt = "Generate a linear story for an interactive story video game that takes place in a desert, with no backstory or time skips."
     # else:
     #     prompt = "Generate a linear story for an interactive story video game that takes place in a desert, with no backstory or time skips, that continues from below prompt.\n" + user_input
-
+    # 
     # response = openai.Completion.create(
     # model="text-davinci-003",
     # prompt=prompt,
@@ -1054,9 +1061,9 @@ def main():
     # frequency_penalty=0.5,
     # presence_penalty=0
     # )
-
+    # 
     # print(response.choices[0].text)
-
+    # 
     # # objects = get_objects_single("wood texture with seagull and snake and ak47a and lampa and tyre and streetlamp and window and cart and stand")
     # objects = get_objects_single(response.choices[0].text)
 
@@ -1122,6 +1129,12 @@ def main():
     # separate terrain and other assets
     terrain = [object for object in objects if object in list(
         terrain_materials.keys())]
+    
+    for terrain_type in terrains:
+        if user_input.find(terrain_type) != -1:
+            terrain = [terrain_type]
+            break
+    
     if len(terrain) == 0:
         print("No terrain keyword found, using default (forest).")
         terrain = ['forest']
@@ -1162,7 +1175,7 @@ def main():
                     grid[i][j] = (terrain_mat + '_pcg_volume', i, j, 0)
                 else:
                     grid[i][j] = (terrain_mat + '_pcg_volume_low', i, j, 0)
-                print(f"Placed at {i}, {j}")
+            print(f"Placed at {i}")
 
     # spawn pcg volumes
     for x in range(0, 12):
@@ -1181,9 +1194,11 @@ def main():
         try:
             if loc[0] in list(meshes_SM.keys()):
                 spawn_actor(unreal.Vector(
-                    (loc[1] + 1)*3000 - 13000, (loc[2] + 1)*3000 - 13000, (loc[3])*1000), meshes_SM[loc[0]], True if meshes_SM[loc[0]].split('.')[-1][:2] != 'BP' else False, False)
+                    (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), meshes_SM[loc[0]], True if meshes_SM[loc[0]].split('.')[-1][:2] != 'BP' else False, False)
+            else:
+                print(f"Actor {loc[0]} unable to be spawned due to missing asset.")
         except:
-            print(f"Actor {loc[0]} unable to be spawned.")
+            print(f"Actor {loc[0]} unable to be spawned due to error.")
 
 
 main()
