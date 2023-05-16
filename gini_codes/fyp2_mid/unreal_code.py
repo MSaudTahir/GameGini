@@ -166,7 +166,7 @@ def get_objects(story: str):
             list(): A list of objects in the story
     """
     tagged = tag_story(story)
-    obj_POS = ['NN', 'NNP']
+    obj_POS = ['NN', 'NNP', 'NNS']
     objects = []
 
     for sentence in tagged:
@@ -188,6 +188,9 @@ def object_is_present(sentence, objects):
     return False
 
 
+terrains = ['snow', 'desert', 'forest']
+
+
 def filter_df(df, objects):
     l_object = []
     r_object = []
@@ -195,7 +198,7 @@ def filter_df(df, objects):
     for _, row in df.iterrows():
         l_obj = object_is_present(row['l_chunk'], objects)
         r_obj = object_is_present(row['r_chunk'], objects)
-        if l_obj and r_obj:
+        if l_obj and r_obj and (l_obj not in terrains and r_obj not in terrains):
             l_object.append(l_obj)
             r_object.append(r_obj)
             category.append(row['category'])
@@ -207,6 +210,38 @@ def get_position(positions, object):
     for position in positions:
         if position[0] == object:
             return position
+
+
+def is_occupied(positions, position):
+    if DEBUG:
+        print(f"Positions: {positions}\n Position: {position}")
+    for pos in positions:
+        if pos[1] == position[0] and pos[2] == position[1]:
+            return True
+    return False
+
+
+def normalize(positions):
+    """
+        Normalize the input positions to be in positive by adding if -1 is present.
+
+        Args:
+            positions (list<tuple>): A list of tuples, of the format (object,
+            position_x, position_y, position_z)
+
+        Returns:
+            list<tuple>: A list of tuples, of the format (object,
+            position_x, position_y, position_z)
+
+    """
+    min_z = min(positions, key=lambda x: x[3])[3]
+
+    if min_z < 0:
+        for i in range(len(positions)):
+            positions[i] = (positions[i][0], positions[i][1],
+                            positions[i][2], positions[i][3] - min_z)
+
+    return positions
 
 
 def only_present_once(current_object, df, obj_index):
@@ -259,115 +294,253 @@ def position_dataframe_walk_heuristic(df, objects):
     f_objects = list(
         set(f_df['l_object'].tolist() + f_df['r_object'].tolist()))
 
+    for object in f_objects:
+        if object in terrains:
+            f_objects.remove(object)
+
     not_placed = list(f_objects)
     positions = [(not_placed[0], 5, 5, 0)]
     placed = [not_placed[0]]
     not_placed = not_placed[1:]
+
+    # place objects from the objects list into poistions that are not in the f_objects list randomly
+    for object in objects:
+        if object not in f_objects and object not in terrains:
+            random_choice_x_and_y = random.choice(
+                [x for x in range(3, 7)]), random.choice([x for x in range(3, 7)])
+            while is_occupied(positions, random_choice_x_and_y):
+                random_choice_x_and_y = random.choice(
+                    [x for x in range(3, 7)]), random.choice([x for x in range(3, 7)])
+            positions.append(
+                (object, random_choice_x_and_y[0], random_choice_x_and_y[1], 0))
+            placed.append(object)
+
     if DEBUG:
         print(
             f'Objects: {f_objects}\n Placed: {placed}\n Not placed: {not_placed}')
-    # OR
+        
+    # old logic start
+
     # not_placed = list(objects)
 
-    debug_iter = 0
+    # debug_iter = 0
+    # resolved_indices = []
+    # while len(not_placed) > 0:
+    #     debug_iter += 1
+    #     current_object = not_placed[0]
+    #     if DEBUG:
+    #         print(f"{current_object} is to be placed now")
+    #     skip_turn = False
+    #     for index, row in f_df.iterrows():
+    #         if index not in resolved_indices:
+    #             if DEBUG:
+    #                 print(
+    #                     f"Objects in consideration: {row['l_object']}, {row['r_object']} where {current_object} is the current object")
+    #             # ##################################
+    #             # # approach 1
+    #             # if row['l_object'] in placed and row['r_object'] == current_object:
+    #             #     # l_object is to the <category> of the current_object (r_object),  get l_object's position in the position matrix, place position to the <category> of the current object
+    #             #     pos = get_position(positions, row['l_object'])
+    #             #     positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
+    #             #                       pos_dict_range[row['category']][1], pos[3] - pos_dict_range[row['category']][2]))
+    #             #     placed.append(current_object)
+    #             #     del not_placed[0]
+    #             #     resolved_indices.append(index)
+    #             #     print(f"{current_object} placed with {row['l_object']}")
+    #             #     skip_turn = True
+    #             # elif row['r_object'] in placed and row['l_object'] == current_object:
+    #             #     # current object (l_object) is to the <category> of the r_object, get r_object's position in the position matrix, place current object to the <category> of the position
+    #             #     pos = get_position(positions, row['r_object'])
+    #             #     positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
+    #             #                       pos_dict_range[row['category']][1], pos[3] + pos_dict_range[row['category']][2]))
+    #             #     placed.append(current_object)
+    #             #     del not_placed[0]
+    #             #     resolved_indices.append(index)
+    #             #     print(f"{current_object} placed with {row['l_object']}")
+    #             #     skip_turn = True
+    #             # ##################################
+
+    #             ###################################
+    #             # approach 2
+    #             if current_object == row['l_object']:
+    #                 if row['r_object'] in placed:
+    #                     # place the object in consideration on required position, move it to placed list
+    #                     pos = get_position(positions, row['r_object'])
+    #                     positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
+    #                                       pos_dict_range[row['category']][1],
+    #                                       pos[3] + pos_dict_range[row['category']][2]))
+    #                     placed.append(current_object)
+    #                     resolved_indices.append(index)
+    #                     del not_placed[0]
+    #                     if DEBUG:
+    #                         print(
+    #                             f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
+    #                 else:
+    #                     # checking to see if its necessary to place the object as it does not appear anywhere
+    #                     presence = only_present_once(
+    #                         current_object, f_df, index)
+    #                     if presence:
+    #                         if only_present_once(presence, f_df, index):
+    #                             positions.append((current_object, random.choice(
+    #                                 [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
+    #                             placed.append(current_object)
+    #                             del not_placed[0]
+    #                         else:
+    #                             positions.append((presence, random.choice(
+    #                                 [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
+    #                             placed.append(presence)
+    #                             del not_placed[not_placed.index(presence)]
+    #                     else:
+    #                         positions.append((current_object, random.choice(
+    #                             [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
+    #                         placed.append(current_object)
+    #                         del not_placed[0]
+
+    #                 skip_turn = True
+
+    #             elif current_object == row['r_object']:
+    #                 if row['l_object'] in placed:
+    #                     # place the object in consideration on required position, move to placed
+    #                     pos = get_position(positions, row['l_object'])
+    #                     positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
+    #                                       pos_dict_range[row['category']][1],
+    #                                       pos[3] - pos_dict_range[row['category']][2]))
+    #                     placed.append(current_object)
+    #                     resolved_indices.append(index)
+    #                     del not_placed[0]
+    #                     if DEBUG:
+    #                         print(
+    #                             f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
+    #                 else:
+    #                     # checking to see if its necessary to place the object as it does not appear anywhere
+    #                     presence = only_present_once(
+    #                         current_object, f_df, index)
+    #                     if presence:
+    #                         if only_present_once(presence, f_df, index):
+    #                             positions.append((current_object, random.choice(
+    #                                 [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
+    #                             placed.append(current_object)
+    #                             del not_placed[0]
+    #                         else:
+    #                             positions.append((presence, random.choice(
+    #                                 [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
+    #                             placed.append(presence)
+    #                             del not_placed[not_placed.index(presence)]
+    #                     else:
+    #                         positions.append((current_object, random.choice(
+    #                             [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
+    #                         placed.append(current_object)
+    #                         del not_placed[0]
+    #                 skip_turn = True
+    #             ###################################
+
+    #         if skip_turn:
+    #             break
+
+    #     if skip_turn:
+    #         continue
+
+    #     if DEBUG:
+    #         print(f"{current_object} randomly placed")
+    #     positions.append((current_object, random.choice(
+    #         [x for x in range(1, 9)]), random.choice([x for x in range(3, 7)]), 0))
+    #     del not_placed[0]
+
+    #     if debug_iter > 32:
+    #         exit(0)
+
+    # old logic end
+
+    # indices of dataframe that have been resolved, that is, both objects have been placed.
     resolved_indices = []
     while len(not_placed) > 0:
-        debug_iter += 1
-        current_object = not_placed[0]
+        # get list of placeable objects:
+        placeable_objects = []
+        placeable_objects_inds = []
         if DEBUG:
-            print(f"{current_object} is to be placed now")
-        skip_turn = False
+            print(f"Resolved indices: {resolved_indices}")
         for index, row in f_df.iterrows():
-            if index not in resolved_indices:
+            if index in resolved_indices:
+                continue
+            if DEBUG:
+                print(f"f_df line: {row['l_object']}, {row['r_object']}")
+            if row['l_object'] in placed and row['r_object'] in placed:
+                resolved_indices.append(index)
+                continue
+
+            for object in placed:
+                if object == row['l_object']:
+                    if row['r_object'] not in placeable_objects:
+                        placeable_objects.append(row['r_object'])
+                        placeable_objects_inds.append((index, 'r'))
+                elif object == row['r_object']:
+                    if row['l_object'] not in placeable_objects:
+                        placeable_objects.append(row['l_object'])
+                        placeable_objects_inds.append((index, 'l'))
+
+        # see if any object is placeable
+        if len(placeable_objects) > 0:
+            # try to place the placeable objects
+            for i, object in enumerate(placeable_objects):
+                object_to_place = placeable_objects[i]
                 if DEBUG:
-                    print(
-                        f"Objects in consideration: {row['l_object']}, {row['r_object']} where {current_object} is the current object")
-                if current_object == row['l_object']:
-                    if row['r_object'] in placed:
-                        # place the object in consideration on required position, move it to placed list
-                        pos = get_position(positions, row['r_object'])
-                        positions.append((current_object, pos[1] + pos_dict_range[row['category']][0], pos[2] +
-                                          pos_dict_range[row['category']][1],
-                                          pos[3] + pos_dict_range[row['category']][2]))
-                        placed.append(current_object)
-                        resolved_indices.append(index)
-                        del not_placed[0]
-                        if DEBUG:
-                            print(
-                                f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
-                    else:
-                        # checking to see if its necessary to place the object as it does not appear anywhere
-                        presence = only_present_once(
-                            current_object, f_df, index)
-                        if presence:
-                            if only_present_once(presence, f_df, index):
-                                positions.append((current_object, random.choice(
-                                    [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
-                                placed.append(current_object)
-                                del not_placed[0]
-                            else:
-                                positions.append((presence, random.choice(
-                                    [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
-                                placed.append(presence)
-                                del not_placed[not_placed.index(presence)]
-                        else:
-                            positions.append((current_object, random.choice(
-                                [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
-                            placed.append(current_object)
-                            del not_placed[0]
+                    print(f"Placing {object_to_place}")
 
-                    skip_turn = True
+                index_of_otp = placeable_objects_inds[i][0]
+                side_of_otp = placeable_objects_inds[i][1]
+                position = f_df['category'][index_of_otp]
 
-                elif current_object == row['r_object']:
-                    if row['l_object'] in placed:
-                        # place the object in consideration on required position, move to placed
-                        pos = get_position(positions, row['l_object'])
-                        positions.append((current_object, pos[1] - pos_dict_range[row['category']][0], pos[2] -
-                                          pos_dict_range[row['category']][1],
-                                          pos[3] - pos_dict_range[row['category']][2]))
-                        placed.append(current_object)
-                        resolved_indices.append(index)
-                        del not_placed[0]
-                        if DEBUG:
-                            print(
-                                f"Remove row with {row['l_object']}, {row['r_object']} as {current_object} was found in the two")
-                    else:
-                        # checking to see if its necessary to place the object as it does not appear anywhere
-                        presence = only_present_once(
-                            current_object, f_df, index)
-                        if presence:
-                            if only_present_once(presence, f_df, index):
-                                positions.append((current_object, random.choice(
-                                    [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
-                                placed.append(current_object)
-                                del not_placed[0]
-                            else:
-                                positions.append((presence, random.choice(
-                                    [x for x in [2, 3, 7, 8]]), random.choice([x for x in [2, 3, 7, 8]]), 0))
-                                placed.append(presence)
-                                del not_placed[not_placed.index(presence)]
-                        else:
-                            positions.append((current_object, random.choice(
-                                [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
-                            placed.append(current_object)
-                            del not_placed[0]
-                    skip_turn = True
+                if side_of_otp == 'r':
+                    pos = get_position(
+                        positions, f_df['l_object'][index_of_otp])
+                    if DEBUG:
+                        print(pos)
+                    positions.append((object_to_place, pos[1] - pos_dict_range[position][0], pos[2] -
+                                      pos_dict_range[position][1],
+                                      pos[3] - pos_dict_range[position][2]))
+                    placed.append(object_to_place)
+                    resolved_indices.append(index_of_otp)
 
-            if skip_turn:
-                break
+                    # delete object from not_placed
+                    if DEBUG:
+                        print(not_placed)
+                    if object_to_place in not_placed:
+                        del not_placed[not_placed.index(object_to_place)]
+                    if DEBUG:
+                        print(not_placed)
+                else:
+                    pos = get_position(
+                        positions, f_df['r_object'][index_of_otp])
+                    if DEBUG:
+                        print(pos)
+                    positions.append((object_to_place, pos[1] + pos_dict_range[position][0], pos[2] +
+                                      pos_dict_range[position][1],
+                                      pos[3] + pos_dict_range[position][2]))
+                    placed.append(object_to_place)
+                    resolved_indices.append(index_of_otp)
 
-        if skip_turn:
-            continue
-
-        if DEBUG:
-            print(f"{current_object} randomly placed")
-        positions.append((current_object, random.choice(
-            [x for x in range(1, 9)]), random.choice([x for x in range(1, 9)]), 0))
-        del not_placed[0]
-
-        if debug_iter > 32:
-            exit(0)
-
+                    # delete object from not_placed
+                    if DEBUG:
+                        print(not_placed)
+                    if object_to_place in not_placed:
+                        del not_placed[not_placed.index(object_to_place)]
+                    if DEBUG:
+                        print(not_placed)
+        else:  # if no object is placeable
+            # place the object randomly while making sure it does not overlap with any other object
+            if DEBUG:
+                print(f"Placeable objects: {placeable_objects}")
+                print(
+                    f"Placing {not_placed[0]} randomly, as cannot be placed near any placed object {placed}")
+            random_choice_x_and_y = random.choice(
+                [x for x in range(3, 7)]), random.choice([x for x in range(3, 7)])
+            while is_occupied(positions, random_choice_x_and_y):
+                random_choice_x_and_y = random.choice(
+                    [x for x in range(3, 7)]), random.choice([x for x in range(3, 7)])
+            positions.append(
+                (not_placed[0], random_choice_x_and_y[0], random_choice_x_and_y[1], 0))
+            placed.append(not_placed[0])
+            del not_placed[0]
     if len(not_placed) > 0:
         print("The following objects could not be placed:", not_placed)
 
@@ -418,52 +591,53 @@ def position_dataframe_walk_chronological(story, objects=None):
     return positions
 
 
-# posses = position_dataframe_walk_heuristic(df, objects_in_story)
+# comment till another comment before submission
+posses = position_dataframe_walk_heuristic(df, objects_in_story)
 
-# if DEBUG:
-#     print(posses)
+if DEBUG:
+    print(posses)
 
-#     print('Level -1')
-#     rows = [[' '] * 10 for x in range(10)]
-#     for pos in posses:
-#         if pos[3] == -1:
-#             rows[pos[2]][pos[1]] = pos[0][0]
+    print('Level -1')
+    rows = [[' '] * 10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == -1:
+            rows[pos[2]][pos[1]] = pos[0][0]
 
-#     print('-' * 23)
-#     for row in rows:
-#         print('|', end=" ")
-#         for item in row:
-#             print(item, end=" ")
-#         print('|')
-#     print('-' * 23)
+    print('-' * 23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-' * 23)
 
-#     print('\nLevel 0')
-#     rows = [[' '] * 10 for x in range(10)]
-#     for pos in posses:
-#         if pos[3] == 0:
-#             rows[pos[2]][pos[1]] = pos[0][0]
+    print('\nLevel 0')
+    rows = [[' '] * 10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == 0:
+            rows[pos[2]][pos[1]] = pos[0][0]
 
-#     print('-' * 23)
-#     for row in rows:
-#         print('|', end=" ")
-#         for item in row:
-#             print(item, end=" ")
-#         print('|')
-#     print('-' * 23)
+    print('-' * 23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-' * 23)
 
-#     print('\nLevel 1')
-#     rows = [[' '] * 10 for x in range(10)]
-#     for pos in posses:
-#         if pos[3] == 1:
-#             rows[pos[2]][pos[1]] = pos[0][0]
+    print('\nLevel 1')
+    rows = [[' '] * 10 for x in range(10)]
+    for pos in posses:
+        if pos[3] == 1:
+            rows[pos[2]][pos[1]] = pos[0][0]
 
-#     print('-' * 23)
-#     for row in rows:
-#         print('|', end=" ")
-#         for item in row:
-#             print(item, end=" ")
-#         print('|')
-#     print('-' * 23)
+    print('-' * 23)
+    for row in rows:
+        print('|', end=" ")
+        for item in row:
+            print(item, end=" ")
+        print('|')
+    print('-' * 23)
 
 # print(position_dataframe_walk_chronological(text, objects_in_story))
 
@@ -800,21 +974,22 @@ def meshes_dict_SM():
 
 def meshes_dict_SK():
     dct = {
-    'crocodile': '/Game/AfricanAnimalsPack/Crocodile/Meshes/SK_Crocodile.SK_Crocodile',
-    'elephant': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_Elephant.SK_Elephant',
-    'elephanttusksbig': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksBig.SK_ElephantTusksBig',
-    'elephanttusksmedium': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksMedium.SK_ElephantTusksMedium',
-    'elephanttuskssmall': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksSmall.SK_ElephantTusksSmall',
-    'hippopotamus': '/Game/AfricanAnimalsPack/Hippopotamus/Meshes/SK_Hippopotamus.SK_Hippopotamus',
-    'lioness': '/Game/AfricanAnimalsPack/LionAndLioness/Meshes/SK_Lioness_LOD0.SK_Lioness_LOD0',
-    'lion': '/Game/AfricanAnimalsPack/LionAndLioness/Meshes/SK_Lion_LOD0.SK_Lion_LOD0',
-    'rhinoceros': '/Game/AfricanAnimalsPack/Rhinoceros/Meshes/SK_Rhinoceros.SK_Rhinoceros',
-    'zebra': '/Game/AfricanAnimalsPack/Zebra/Meshes/SK_Zebra.SK_Zebra',
-    'mannequin': '/Game/Characters/Mannequins/Meshes/SK_Mannequin.SK_Mannequin',
-    'flag': '/Game/Megapack/Meshes/MiddleEast/SK_flag_01.SK_flag_01',
-    'pirate': '/Game/Pirate/Mesh_UE4/Full/SK_Pirate_Full_01.SK_Pirate_Full_01',
+        'crocodile': '/Game/AfricanAnimalsPack/Crocodile/Meshes/SK_Crocodile.SK_Crocodile',
+        'elephant': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_Elephant.SK_Elephant',
+        'elephanttusksbig': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksBig.SK_ElephantTusksBig',
+        'elephanttusksmedium': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksMedium.SK_ElephantTusksMedium',
+        'elephanttuskssmall': '/Game/AfricanAnimalsPack/Elephant/Meshes/SK_ElephantTusksSmall.SK_ElephantTusksSmall',
+        'hippopotamus': '/Game/AfricanAnimalsPack/Hippopotamus/Meshes/SK_Hippopotamus.SK_Hippopotamus',
+        'lioness': '/Game/AfricanAnimalsPack/LionAndLioness/Meshes/SK_Lioness_LOD0.SK_Lioness_LOD0',
+        'lion': '/Game/AfricanAnimalsPack/LionAndLioness/Meshes/SK_Lion_LOD0.SK_Lion_LOD0',
+        'rhinoceros': '/Game/AfricanAnimalsPack/Rhinoceros/Meshes/SK_Rhinoceros.SK_Rhinoceros',
+        'zebra': '/Game/AfricanAnimalsPack/Zebra/Meshes/SK_Zebra.SK_Zebra',
+        'mannequin': '/Game/Characters/Mannequins/Meshes/SK_Mannequin.SK_Mannequin',
+        'flag': '/Game/Megapack/Meshes/MiddleEast/SK_flag_01.SK_flag_01',
+        'pirate': '/Game/Pirate/Mesh_UE4/Full/SK_Pirate_Full_01.SK_Pirate_Full_01',
     }
     return dct
+
 
 meshes_SM = {
     'forest_pcg_volume': '/Game/Blueprints/BP_ProceduralGrass.BP_ProceduralGrass',
@@ -831,7 +1006,6 @@ meshes_SM = {
 
 meshes_SM.update(meshes_dict_SM())
 meshes_SM.update(meshes_dict_SK())
-
 
 
 terrain_materials = {
@@ -923,7 +1097,8 @@ def main():
             if str(actor.get_fname())[:4] == 'SkyL':
                 color = unreal.LinearColor()
                 color.set_from_hsv(204, 1, 0.155926, a=1.0)
-                actor.get_editor_property('light_component').set_editor_property('light_color', color.to_color())
+                actor.get_editor_property('light_component').set_editor_property(
+                    'light_color', color.to_color())
                 break
     else:
         for actor in unreal.EditorLevelLibrary.get_all_level_actors():
@@ -934,10 +1109,9 @@ def main():
             if str(actor.get_fname())[:4] == 'SkyL':
                 color = unreal.LinearColor()
                 color.set_from_hsv(41.767975, 0.737749, 1.0, a=1.0)
-                actor.get_editor_property('light_component').set_editor_property('light_color', color.to_color())
+                actor.get_editor_property('light_component').set_editor_property(
+                    'light_color', color.to_color())
                 break
-
-
 
     # get objects in text story
     objects = get_objects(user_input)
@@ -948,6 +1122,9 @@ def main():
     # separate terrain and other assets
     terrain = [object for object in objects if object in list(
         terrain_materials.keys())]
+    if len(terrain) == 0:
+        print("No terrain keyword found, using default (forest).")
+        terrain = ['forest']
     print(f'Terrain is: {terrain}')
     assets = [object for object in objects if object not in terrain]
 
@@ -998,7 +1175,7 @@ def main():
                         asset[1]*5000 - 22000, asset[2]*5000 - 22000, asset[3]*1), meshes_SM[asset[0]], False)
                 except:
                     print(f"Actor {asset[0]} unable to be spawned.")
-            
+
     # spawn other assets
     for loc in locations:
         try:
