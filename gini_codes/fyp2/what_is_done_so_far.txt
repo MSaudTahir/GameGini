@@ -1,0 +1,22 @@
+2023-03-26 22:41:53 or so
+
+Given the story "", give me a graph representation of the relative posistioning in vectors, of all the objects, buildings, persons etc. in the form of (object, vector, object) where object is a noun, and repeated but separate nouns have separate identifiers.
+
+the prompt on story:
+
+"
+The protagonist starts out in a village near the edge of the forest. As they explore, they come across an abandoned farmhouse and investigate it. Inside, they find a key that unlocks the door to an old library. After exploring the library for some time, they stumble upon a secret room filled with ancient books about magic. The protagonist decides to take one of these books home with them as souvenir before leaving back for their village.
+"
+
+yields:
+
+trash results
+
+lol
+
+
+
+------------------------
+
+effort two:
+use chat gpt to generate simple code, alter to make sense.

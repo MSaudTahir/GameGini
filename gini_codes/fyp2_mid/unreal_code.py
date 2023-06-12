@@ -1043,7 +1043,7 @@ def spawn_actor(location, mesh_location, is_mesh=True, size_mod=True):
 def main():
     unreal.PlayerStart()
     # 
-    # openai.api_key = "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"
+    # openai.api_key = ""
     # # print("Enter starting prompt for story, or leave empty for autogeneration.")
     # # user_input = input(">>")
     # user_input = ""

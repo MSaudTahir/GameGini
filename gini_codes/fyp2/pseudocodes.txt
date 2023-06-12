@@ -1,0 +1,52 @@
+here, location-descriptions is the modified dataframe only containing rows consisting of valid objects,
+with l and r chunks replaced with just object noun name.
+
+OBJECT-PLACEMENT(objects: list of strings, location-descriptions: dataframe):
+    placed <- []
+    not-placed <- objects list
+
+    while not-placed is not empty:
+        Take one object from not placed
+        look if it can be placed in vicinity of any placed object via location-descriptions
+        if can be placed:
+            place object based on the location-indicator from dataframe row
+            transfer to placed
+
+
+better in depth algo to above:
+
+OBJECT-PLACEMENT(objects: list of strings, location-descriptions: dataframe):
+    placed <- []
+    not-placed <- objects list
+
+    while not-placed is not empty:
+        Take one object from not placed
+        look if it can be placed in vicinity of any placed object via location-descriptions
+        if can be placed:
+            place object based on the location-indicator from dataframe row
+            transfer to placed
+        if not:
+            place at random
+            transfer to placed
+
+
+Cases for the above algo:
+
+Case I:
+Current object in placed:
+Does any row contaiing current object contain another item that can be placed beforehand?
+    If yes:
+
+
+another algo, goes sentence wise
+
+OBJECT-PLACEMENT(sentences: list of strings)
+    current-y <- 0
+    placed <- [] #used to remove duplication
+    for sentence in sentences:
+        objects = objects in sentence
+        for object in objects:
+            if object not already placed:
+                place the object at random x and current y as [object-name, x, y]
+                add to placed list
+        y <- y + some delta

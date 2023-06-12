@@ -1027,7 +1027,7 @@ def main():
         else:
             print(i.get_fname(), 'not removed, not floor or static mesh')
 
-    openai.api_key = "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"
+    openai.api_key = ""
     # print("Enter starting prompt for story, or leave empty for autogeneration.")
     # user_input = input(">>")
     user_input = ""

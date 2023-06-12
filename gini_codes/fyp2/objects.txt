@@ -1,0 +1,10 @@
+Object placements in the real world
+
+pos_dict = {'Inside': ['in the', 'in'],
+            'Above': ['on the top of', 'on top of the', 'on top of', 'on the', 'on'],
+            'Beneath': ['beneath', 'below', 'on the bottom'],
+            'In front of': ['in front of', 'in the front of', 'ahead of'],
+            'Behind': ['behind', 'on the back'],
+            'To the left': ['to the left of', 'to the left'],
+            'To the right': ['to the right of', 'to the right'],
+            }

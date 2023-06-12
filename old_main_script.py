@@ -1043,7 +1043,7 @@ def main():
             unreal.EditorLevelLibrary.destroy_actor(i)
 
 
-    openai.api_key = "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"
+    openai.api_key = ""
     # print("Enter starting prompt for story, or leave empty for autogeneration.")
     # user_input = input(">>")
     user_input = ""
