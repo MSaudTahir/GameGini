@@ -1024,7 +1024,7 @@ terrain_materials = {
 }
 
 
-def spawn_actor(location, mesh_location, is_mesh=True, size_mod=True):
+def spawn_actor(location, mesh_location, is_mesh=True, size_mod=True, is_e=False, e_name=None):
 
     new_cube = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.StaticMeshActor if is_mesh else unreal.EditorAssetLibrary.load_blueprint_class(
@@ -1033,13 +1033,20 @@ def spawn_actor(location, mesh_location, is_mesh=True, size_mod=True):
         location=location,
     )
 
+    if is_e:
+        print("Adding e for", e_name)
+        new_cube.set_editor_properties({"Object_name": e_name + " discovered"})
+
     if is_mesh:
         mesh = unreal.load_object(None, mesh_location)
         mesh_component = new_cube.get_editor_property('Static_mesh_component')
         mesh_component.set_static_mesh(mesh)
     else:
         if size_mod:
-            new_cube.set_actor_scale3d([15, 15, 1])
+            if is_e:
+                new_cube.set_actor_scale3d([15, 15, 5])
+            else:
+                new_cube.set_actor_scale3d([15, 15, 1])
 
 
 def main():
@@ -1210,7 +1217,8 @@ def main():
             if loc[0] in list(meshes_SM.keys()):
                 spawn_actor(unreal.Vector(
                     (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), meshes_SM[loc[0]], True if meshes_SM[loc[0]].split('.')[-1][:2] != 'BP' else False, False)
-            else:
+                spawn_actor(unreal.Vector(
+                    (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), '/Game/E_Volume.E_Volume', False, True, True, loc[0])
                 print(f"Actor {loc[0]} unable to be spawned due to missing asset.")
         except:
             print(f"Actor {loc[0]} unable to be spawned due to error.")
