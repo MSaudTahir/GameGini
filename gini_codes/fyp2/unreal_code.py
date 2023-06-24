@@ -1016,6 +1016,9 @@ meshes_SM = {
 meshes_SM.update(meshes_dict_SM())
 meshes_SM.update(meshes_dict_SK())
 
+events = {
+    'discovery': '/Game/E_Volume.E_Volume'
+}
 
 terrain_materials = {
     'forest': '/Game/Megascans/Surfaces/Dried_Grass_On_Damp_Soil_scnmstp0/MI_Dried_Grass_On_Damp_Soil_scnmstp0_1K.MI_Dried_Grass_On_Damp_Soil_scnmstp0_1K',
@@ -1123,8 +1126,8 @@ def main():
                 actor.set_actor_rotation(unreal.Rotator(0, 2, 0), False)
                 break
         for actor in unreal.EditorLevelLibrary.get_all_level_actors():
-            if str(actor.get_fname())[:4] == 'SkyL':
-                color = unreal.LinearColor()
+            if str(actor.get_fname())[:4] == 
+                color = unreal.LinearColor()'SkyL':
                 color.set_from_hsv(204, 1, 0.155926, a=1.0)
                 actor.get_editor_property('light_component').set_editor_property(
                     'light_color', color.to_color())
@@ -1217,8 +1220,11 @@ def main():
             if loc[0] in list(meshes_SM.keys()):
                 spawn_actor(unreal.Vector(
                     (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), meshes_SM[loc[0]], True if meshes_SM[loc[0]].split('.')[-1][:2] != 'BP' else False, False)
-                spawn_actor(unreal.Vector(
-                    (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), '/Game/E_Volume.E_Volume', False, True, True, loc[0])
+                
+                for key in list(events.keys()):
+                    if key in user_input:
+                        spawn_actor(unreal.Vector(
+                            (loc[1] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[2] + 1)*3000 - 13000 + random.randint(-200, 200), (loc[3])*500), events[key], False, True, True, loc[0])
                 print(f"Actor {loc[0]} unable to be spawned due to missing asset.")
         except:
             print(f"Actor {loc[0]} unable to be spawned due to error.")
