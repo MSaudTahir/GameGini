@@ -1185,7 +1185,7 @@ def main():
     grid = [[None for _ in range(0, 12)] for _ in range(0, 12)]
 
     # dataframe to positioning
-    locations = position_dataframe_walk_heuristic(df, assets)
+    locations = normalize(position_dataframe_walk_heuristic(df, assets))
 
     for loc in locations:
         grid[loc[1]][loc[2]] = loc
